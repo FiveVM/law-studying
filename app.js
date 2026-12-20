@@ -1,6 +1,6 @@
 const live = () => run && byID[run.ids[run.at]];
 function accrue() {
-  if (!run || !tick) return;
+  if (!run || !tick || mustRecite()) return;
   const id = run.ids[run.at],
     now = Math.min(Date.now(), run.deadline || Infinity);
   if (!run.results[id] && !run.reveal)
@@ -20,8 +20,13 @@ function resume(r) {
     return toast("该练习包含旧版题目，请重新选择练习。");
   M.close();
   run = r;
+  if (r.origin === "module") {
+    section = live().ch;
+    group = live().module;
+  }
+  if (r.origin === "summary" && !summaryData) r.origin = "home";
   view = "quiz";
-  tick = Date.now();
+  tick = mustRecite() ? 0 : Date.now();
   render(true);
   clock();
 }
@@ -77,7 +82,7 @@ document.addEventListener("visibilitychange", () => {
       persist();
       tick = 0;
     } else {
-      tick = Date.now();
+      tick = mustRecite() ? 0 : Date.now();
       clock();
     }
   }
@@ -91,7 +96,7 @@ function jump(i) {
   accrue();
   run.at = i;
   run.reveal = false;
-  tick = Date.now();
+  tick = mustRecite() ? 0 : Date.now();
   persist();
   render(true);
   clock();
@@ -99,7 +104,12 @@ function jump(i) {
 const letter = (i) => "ABCD"[i];
 function pick(c) {
   const q = live();
-  if (run.results[q.id] || (run.exam && Date.now() >= run.deadline)) return;
+  if (
+    mustRecite() ||
+    run.results[q.id] ||
+    (run.exam && Date.now() >= run.deadline)
+  )
+    return;
   let s = run.values[q.id] || "";
   run.values[q.id] =
     q.type === "多选题"
@@ -137,7 +147,8 @@ function answerRow(q, self, exam = false) {
 async function submit(self) {
   const q = live(),
     id = q.id;
-  if (run.exam || run.results[id] || !run.values[id]?.trim()) return;
+  if (mustRecite() || run.exam || run.results[id] || !run.values[id]?.trim())
+    return;
   accrue();
   if (!q.opts && !self) {
     run.reveal = true;
@@ -160,7 +171,7 @@ function retry() {
   delete run.values[id];
   run.times[id] = 0;
   run.reveal = false;
-  tick = Date.now();
+  tick = mustRecite() ? 0 : Date.now();
   persist();
   render(true);
   clock();
@@ -171,6 +182,7 @@ async function toggleStar(q) {
   clock();
 }
 function info(q) {
+  if (q.source === BOOK_SOURCE) return bookInfo(q);
   const theory = q.ch === "法理学" ? "法理学通说与本卷考法" : "宪法学考点";
   const map = {
     法制与法治: ["法制侧重法律制度及其运行。", "法治强调依法治理和规范权力。"],
@@ -196,7 +208,7 @@ function info(q) {
     权利与义务: ["权利人有权主张利益。", "义务人依法应为或不为一定行为。"],
   }[q.topic];
   return `<div class="panel mt"><h3>${q.topic} · ${theory}</h3><p class="mt">${q.memo}</p>${map ? '<div class="grid2 mt"><div>' + map[0] + "</div><div>" + map[1] + "</div></div>" : ""}<p class="mt"><b>易错提醒　</b>${q.note}</p></div>
- <details><summary>法律依据与资料出处</summary><div class="stack"><p>${q.source === "AI 模拟" ? "AI 改编，对应科兴题号 " + q.link : "2026—2027 学年科兴插班生上海政法学院法律 12 月阶段测试 · " + q.type + "第 " + Number(q.id.slice(-2)) + " 题"}。参考解析由 AI 整理，未经机构评分细则确认。</p>
+ <details><summary>法律依据与资料出处</summary><div class="stack"><p>${q.source === "AI 模拟" ? "AI 改编，对应科兴题号 " + q.link : "2026—2027 学年科兴插班生上海政法学院法律 12 月阶段测试 · " + q.type + "第 " + Number(q.id.slice(-2)) + " 题"}。${oldBook[q.topic] ? "关联讲义 · " + pageLabel(LESSONS.get(oldBook[q.topic][0])) + "。" : ""}参考解析由 AI 整理，未经机构评分细则确认。</p>
  ${q.refs.length ? "<small>相关法律规定或背景依据，条文要旨不等同于完整条文。</small>" + q.refs.map(lawCard).join("") : "<p>本题考查理论概念。尚无指定教材页码，不以单一条文替代理论依据。</p>"}</div></details>`;
 }
 function solution(q, p, history = false) {
@@ -240,6 +252,7 @@ function diagram(q) {
     )}</div><p id="maptext" class="muted">点选主体或关系查看说明。</p></details>`;
 }
 function quiz() {
+  if (mustRecite()) return recitePage(live());
   const q = live(),
     id = q.id,
     i = run.at,
@@ -252,9 +265,9 @@ function quiz() {
   const next = () =>
     i + 1 < n ? jump(i + 1) : test ? askFinish() : endGroup();
   return `<div class="quiz"><div class="between mb">${test ? tag("限时考试", "warn") : btn(I("ArrowLeft") + "返回", () => go(run.origin), "back")}<b class="grow ell">${esc(run.label)}</b><small id="clock"></small>${test ? btn("交卷", askFinish, "primary") : btn(I("Star"), () => toggleStar(q), star ? "gold" : "outline", 'aria-pressed="' + star + '" aria-label="收藏题目"')}</div>
- <div class="card pad"><div class="between"><div class="flex">${tag(q.type)}${tag(grade[q.level])}<small>${q.source}</small></div><b>${i + 1} / ${n}</b></div>
+ <div class="card pad"><div class="between"><div class="flex">${tag(q.type)}${tag(grade[q.level])}<small>${q.lesson ? "AI 教材模拟" : q.source}</small></div><b>${i + 1} / ${n}</b></div>
  <div class="meter mt"><i style="width:${((i + 1) / n) * 100}%"></i></div>
- <div class="tagline">${q.ch}　/　${q.module}　${test ? "" : "/　" + q.topic}　${id}</div>
+ <div class="tagline">${q.ch}　/　${q.module}　${test ? "" : "/　" + q.topic}　${id}${test ? "" : btn(I("BookOpen") + "重看背诵", reread, "plain readagain")}</div>
  <h2>${q.stem}</h2>
  ${q.type === "多选题" ? '<p class="muted mb">' + (q.debate ? "争议题，允许按理解选择，不计分。" : "可选多项，多选、少选或错选均不得分。") + "</p>" : ""}
  ${
@@ -294,7 +307,7 @@ function quiz() {
  </div>
  <div class="card mt"><div class="between mb"><b>答题卡</b><small>${test ? "已填写 " + run.ids.filter((k) => run.values[k]?.trim()).length : "已完成 " + Object.keys(run.results).length} / ${n}</small></div>
  <div class="flex">${run.ids.map((k, j) => btn(j + 1, () => jump(j), "num " + (j === i ? "active" : (test ? run.values[k]?.trim() : run.results[k]) ? "filled" : ""))).join("")}</div>
- ${!test ? '<div class="flex mt">' + btn("历史解析", () => showHistory(id), "soft") + (e ? btn(q.source === "AI 模拟" ? "练习对应原题" : "同考点变式", () => begin([byID[q.link]], q.topic), "soft") : "") + "</div>" : ""}</div></div>`;
+ ${!test ? '<div class="flex mt">' + btn("历史解析", () => showHistory(id), "soft") + (e ? btn(q.source === "AI 模拟" ? "练习对应原题" : q.lesson ? "同考点练习" : "同考点变式", () => begin([byID[q.link]], q.topic), "soft") : "") + "</div>" : ""}</div></div>`;
 }
 function endGroup() {
   const missing = run.ids.findIndex((k) => !run.results[k]);
@@ -346,6 +359,13 @@ function exam() {
         27,
         120,
         () => b,
+      ],
+      [
+        "第四章 · 宪法模拟卷",
+        "AI 依教材组卷，沿用科兴题型。单选 10 题、多选 10 题，各 2 分。名词解释 3 题各 5 分，简答 3 题各 10 分，论述 1 题 15 分。客观题自动计分，主观题自评。",
+        27,
+        120,
+        bookExam,
       ],
       ["判断题速测", "AI 模拟 · 每题 10 分", 10, 5, () => random(c, 10)],
     ]
@@ -565,8 +585,8 @@ function review() {
         a
           .map((q) => {
             let s = stats[q.id];
-            return `<hr><div class="between"><b>${q.topic}</b><small>${s.master ? "已掌握" : s.miss ? "错 " + s.miss + " 次 · " + (s.due > Date.now() ? day(s.due) + " 复习" : "已到期") : q.type}</small></div><p class="mt">${q.stem}</p>
- <div class="flex mt">${btn("重做", () => begin([q], q.topic), "soft")}${btn("历史解析", () => showHistory(q.id), "outline")}${btn(q.source === "AI 模拟" ? "对应原题" : "变式训练", () => begin([byID[q.link]], q.topic), "outline")}
+            return `<hr><div class="between"><b>${q.topic}</b><small>${s.master ? "已掌握" : s.miss ? "错 " + s.miss + " 次 · " + (s.due > Date.now() ? day(s.due) + " 复习" : "已到期") : q.type}</small></div><p class="mt">${q.type} · ${q.id}</p>
+ <div class="flex mt">${btn("重做", () => begin([q], q.topic), "soft")}${btn("历史解析", () => showHistory(q.id), "outline")}${btn(q.source === "AI 模拟" ? "对应原题" : q.lesson ? "同考点练习" : "变式训练", () => begin([byID[q.link]], q.topic), "outline")}
  ${
    fav
      ? btn("取消收藏", () => toggleStar(q), "plain")
@@ -804,7 +824,7 @@ function settings() {
   if (run?.exam) return toast("交卷后可调整设置");
   popup(
     "安装与更新",
-    `<div class="stack"><div class="row"><img src="i192.png" width="54" style="border-radius:14px" alt=""><div><h3>法学研习室</h3><small>版本 1.0 · 2026.12</small></div></div>
+    `<div class="stack"><div class="row"><img src="i192.png" width="54" style="border-radius:14px" alt=""><div><h3>法学研习室</h3><small>版本 1.1 · 先背再练</small></div></div>
  <p>在手机浏览器中打开本站。安卓可在浏览器菜单中选择安装应用或添加到主屏幕。iPhone 和 iPad 可在 Safari 分享菜单中选择添加到主屏幕。</p>
  ${
    promptInstall
@@ -915,7 +935,7 @@ boot().catch((e) => {
 });
 
 function manualGrades(d, a) {
-  if (d.total !== 34 || !d.testId) return "";
+  if (![34, 40].includes(d.total) || !d.testId) return "";
   const scores =
     events
       .filter((e) => e.kind === "status" && e.question_id === d.testId)
@@ -923,7 +943,7 @@ function manualGrades(d, a) {
   const list = a.filter((e) => e.payload.snap?.model);
   const max = (q) => ({ 名词解释: 5, 简答题: 10, 论述题: 15 })[q.type];
   const sum = list.reduce((s, e) => s + Number(scores[e.question_id] || 0), 0);
-  return `<section class="card mt"><h3>主观题自评　${Object.keys(scores).length ? sum + " / 60" : "待评"}</h3><p class="muted mt">参考合计 ${Number(d.score) + sum} / 94（不含争议题）。仅供自查，非正式评分。</p>
+  return `<section class="card mt"><h3>主观题自评　${Object.keys(scores).length ? sum + " / 60" : "待评"}</h3><p class="muted mt">参考合计 ${Number(d.score) + sum} / ${d.total === 34 ? "94（不含争议题）" : "100"}。仅供自查，非正式评分。</p>
  ${list
    .map((e) => {
      const q = e.payload.snap;

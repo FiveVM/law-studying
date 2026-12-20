@@ -14,10 +14,20 @@ const esc = (s) =>
 const U = (a) => [...new Set(a)],
   byID = Object.fromEntries(BANK.map((q) => [q.id, q]));
 const sorted = (l) =>
-  l.slice().sort((a, b) => a.level - b.level || a.order - b.order);
+  l
+    .slice()
+    .sort((a, b) =>
+      a.lesson || b.lesson
+        ? a.lesson && b.lesson
+          ? a.order - b.order
+          : a.lesson
+            ? -1
+            : 1
+        : a.level - b.level || a.order - b.order,
+    );
 const grade = ["", "基础记忆", "概念理解", "综合应用"],
   qtypes = U(BANK.map((x) => x.type)),
-  chapters = U(BANK.map((x) => x.ch));
+  chapters = U([BOOK4, ...BANK.map((x) => x.ch)]);
 const day = (t) => new Date(+new Date(t) + 28800000).toISOString().slice(0, 10);
 const dt = (t) =>
   new Date(t).toLocaleString("zh-CN", {
@@ -52,7 +62,7 @@ let view = "home",
   toastTimer,
   promptInstall,
   reg;
-let expanded = read(NS + "expanded", [chapters[0]]);
+let expanded = read(NS + "expanded4", U([BOOK4, ...read(NS + "expanded", [])]));
 let answers, scored, first, again, stats, favorites, exams;
 function derive() {
   answers = [];
@@ -228,7 +238,7 @@ function chapter(ch, i) {
     open = expanded.includes(ch),
     ms = U(l.map((q) => q.module));
   const b = btn(
-    `<span class="sq ${i ? "blue" : ""}">${I(i ? "Landmark" : "Scale")}</span><span class="grow"><b>第${"一二三四五六七八九十"[i] || i + 1}章　${ch}</b><small>${ms.length} 个模块 · ${U(l.map((q) => q.topic)).length} 个考点</small></span><small>${completed(l)} / ${l.length} 题</small>${I("ChevronDown")}`,
+    `<span class="sq ${i ? "blue" : ""}">${I(i ? "Landmark" : "Scale")}</span><span class="grow"><b>${ch === BOOK4 ? ch : "阶段卷 · " + ch}</b><small>${ms.length} 个模块 · ${U(l.map((q) => q.topic)).length} 个考点</small></span><small>${completed(l)} / ${l.length} 题</small>${I("ChevronDown")}`,
     () => {
       expanded = open ? expanded.filter((x) => x !== ch) : [...expanded, ch];
       fold();
@@ -241,6 +251,9 @@ function chapter(ch, i) {
     b +
     (open
       ? '<div class="chlist">' +
+        (ch === BOOK4
+          ? '<p class="booknote">前三节 · 第 32–33、35–41 页<br>第 34 页待补。选一个考点，先背再练。</p>'
+          : "") +
         ms
           .map((m, j) => {
             let a = l.filter((q) => q.module === m);
@@ -261,7 +274,7 @@ function chapter(ch, i) {
   );
 }
 function fold() {
-  localStorage.setItem(NS + "expanded", JSON.stringify(expanded));
+  localStorage.setItem(NS + "expanded4", JSON.stringify(expanded));
   render();
 }
 function home() {
@@ -278,7 +291,7 @@ function home() {
     })
     .join("");
   return `<section class="hero"><img src="court.svg" alt=""><div class="kicker">上海政法学院 · 插班生备考</div>
- <h1>法学概论</h1><p>${chapters.length} 个章节　·　${U(BANK.map((q) => q.topic)).length} 个考点　·　${BANK.length} 道题</p>
+ <h1>法学概论</h1><p>${U(BANK.map((q) => q.topic)).length} 个考点　·　${BANK.length} 道题</p>
  ${btn(I("Play") + (saved ? "继续练习" : n ? "继续学习" : "开始学习"), () => (saved ? resume(saved) : begin(sorted(n === BANK.length ? BANK : BANK.filter((q) => !completed([q]))), "循序练习")))}</section>
  <div class="columns"><div><div class="between mb"><h2>课程目录</h2>${btn(
    I("Layers") +
@@ -314,8 +327,16 @@ function modules() {
   );
   return (
     back("课程目录", () => go("home")) +
-    title(group, section + "　/　" + list.length + " 道题") +
-    `<div class="flex mb">${btn(I("Play") + "练习整个模块", () => begin(list, group), "primary")}${btn(
+    title(
+      group,
+      (section === BOOK4 ? section : "阶段卷 · " + section) +
+        "　/　" +
+        U(list.map((q) => q.topic)).length +
+        " 个考点 · " +
+        list.length +
+        " 道题",
+    ) +
+    `<div class="flex mb">${btn(I("Play") + "逐点背诵与练习", () => begin(list, group), "primary")}${btn(
       "只练未完成",
       () =>
         begin(
@@ -327,8 +348,8 @@ function modules() {
  <div class="stack">${U(list.map((q) => q.topic))
    .map((p) => {
      let a = list.filter((q) => q.topic === p);
-     return `<section class="card"><div class="between"><div><h3>${p}</h3><small>已完成 ${completed(a)} / ${a.length} 题</small></div>${btn("开始练习", () => begin(a, p), "soft")}</div>
- <details><summary>考点讲解与题目</summary><p>${a[0].memo}</p>${a.map((q) => entry("", q.type + " · " + q.source, grade[q.level] + "　" + q.id, () => begin([q], p))).join("")}</details></section>`;
+     return `<section class="card lessonRow"><div class="between"><div><h3>${a[0].lesson ? a[0].lesson + "　" : ""}${p}</h3><small>${a[0].lesson ? pageLabel(LESSONS.get(a[0].lesson)) + " · " + a.map((x) => x.type).join("、") + "<br>" : ""}已完成 ${completed(a)} / ${a.length} 题</small></div>${btn("先背再练", () => begin(a, p), "soft")}</div>
+ <details><summary>回忆提示与题型</summary><p>${a[0].memo}</p>${a.map((q) => entry("", q.type + " · " + q.source, grade[q.level] + "　" + q.id, () => begin([q], p))).join("")}</details></section>`;
    })
    .join("")}</div>`
   );
@@ -359,7 +380,7 @@ function filters(l, extra = "") {
   )}</div>`;
 }
 function papers() {
-  const sources = ["高校真题", "科兴阶段测试", "AI 模拟"],
+  const sources = ["高校真题", "科兴阶段测试", BOOK_SOURCE, "AI 模拟"],
     l = BANK.filter((q) =>
       paper === "高校真题" ? q.real === true : q.source === paper,
     ),
@@ -379,7 +400,7 @@ function papers() {
         ),
       )
       .join("")}</div><div class="card">
- ${!l.length ? empty("暂无高校真题", "当前可练习科兴阶段测试和 AI 模拟题。高校真题须有可核实的试卷来源。", "FileText") : filters(l, select("year", "全部年份", U(l.map((q) => q.year))) + select("source", "全部来源", U(l.map((q) => q.source)))) + `<div class="between mb"><h3>${paper === "AI 模拟" ? "AI 变式练习" : "科兴 · 2026 年 12 月阶段测试"}</h3>${btn("练习 " + a.length + " 题", () => begin(a, paper), "primary")}</div><p class="muted mb">${paper === "AI 模拟" ? "按同考点改编，仅用于巩固。" : "依据所提供试卷整理，个别题干和选项有缩写。多选第 2、7、9 题有争议，不计正确率。"}</p>${a.map((q) => entry("", q.type + " · " + q.topic, q.year + "　" + q.id + "　" + (completed([q]) ? "已练习" : "未练习"), () => begin([q], paper))).join("")}`}</div>`
+ ${!l.length ? empty("暂无高校真题", "当前可练习科兴阶段测试和 AI 模拟题。高校真题须有可核实的试卷来源。", "FileText") : filters(l, select("year", "全部年份", U(l.map((q) => q.year))) + select("source", "全部来源", U(l.map((q) => q.source)))) + `<div class="between mb"><h3>${paper === BOOK_SOURCE ? "第四章 · 宪法" : paper === "AI 模拟" ? "AI 变式练习" : "科兴 · 2026 年 12 月阶段测试"}</h3>${btn("练习 " + a.length + " 题", () => begin(a, paper), "primary")}</div><p class="muted mb">${paper === BOOK_SOURCE ? "AI 依科兴讲义编写，非真题。按教材顺序先背再练。" : paper === "AI 模拟" ? "按同考点改编，仅用于巩固。" : "依据所提供试卷整理，个别题干和选项有缩写。多选第 2、7、9 题有争议，不计正确率。"}</p>${a.map((q) => entry("", q.type + " · " + q.topic, q.year + "　" + q.id + "　" + (completed([q]) ? "已练习" : "未练习"), () => begin([q], paper))).join("")}`}</div>`
   );
 }
 function lawCard(k) {

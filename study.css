@@ -1,0 +1,121 @@
+.quiz.recite {
+  max-width: 760px;
+}
+.quiz.recite h2 {
+  font-family: var(--song);
+  font-weight: 700;
+  line-height: 1.6;
+  font-size: clamp(20px, 2.4vw, 25px);
+  margin: 18px 0;
+}
+.readpart {
+  border-top: 1px solid var(--line);
+  padding: 18px 0 6px;
+}
+.readpart h3 {
+  margin-bottom: 4px;
+}
+.readpart ol {
+  list-style: none;
+  margin: 16px 0 6px;
+  padding: 0;
+  counter-reset: recite;
+}
+.readpart li {
+  counter-increment: recite;
+  position: relative;
+  padding-left: 34px;
+  line-height: 1.88;
+  margin-bottom: 14px;
+  font-size: 16px;
+}
+.readpart li:before {
+  content: counter(recite, decimal-leading-zero);
+  position: absolute;
+  left: 0;
+  top: 2px;
+  font:
+    italic 17px/1.6 Georgia,
+    serif;
+  color: #536780;
+}
+.readnote,
+.booknote {
+  line-height: 1.75;
+  color: #3e5267;
+  background: #e9edf0;
+  padding: 12px 15px;
+  font-size: 14px;
+  border-radius: 8px;
+}
+.booknote {
+  margin: 0 16px 10px;
+}
+.readfoot {
+  display: grid;
+  gap: 10px;
+  margin-top: 20px;
+  text-align: center;
+}
+.readfoot button {
+  min-height: 47px;
+}
+.readfoot small {
+  line-height: 1.8;
+}
+.recite details .law {
+  overflow-wrap: anywhere;
+}
+.lessonRow .soft {
+  flex-shrink: 0;
+}
+.lessonRow small {
+  display: block;
+  line-height: 1.6;
+  margin-top: 5px;
+}
+.quiz .readagain {
+  padding: 0 8px;
+  min-height: 32px;
+  vertical-align: middle;
+  font-size: 13px;
+}
+.readfoot {
+  grid-template-columns: 1fr 2fr;
+}
+.readfoot button {
+  padding-inline: 4px;
+}
+.readfoot small {
+  grid-column: 1/-1;
+}
+#maskedTopic {
+  margin-top: 20px;
+}
+#maskedTopic:not([hidden]) {
+  display: block;
+}
+@media (max-width: 500px) {
+  .quiz.recite .pad {
+    padding: 16px;
+  }
+  .quiz.recite h2 {
+    margin: 12px 0;
+    font-size: 19px;
+  }
+  .readpart {
+    padding-top: 12px;
+  }
+  .readpart li {
+    line-height: 1.75;
+    margin-bottom: 10px;
+    padding-left: 29px;
+  }
+  .readfoot {
+    margin-top: 14px;
+    gap: 7px;
+  }
+  .readfoot button {
+    font-size: 14px;
+  }
+}

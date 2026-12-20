@@ -1,5 +1,5 @@
 const prefix = "law-studying:",
-  version = prefix + "20261220-02";
+  version = prefix + "20261220-03";
 const assets = [
   "index.html",
   "style.css",
@@ -11,6 +11,9 @@ const assets = [
   "laws.js",
   "store.js",
   "core.js",
+  "ch04.js",
+  "study.js",
+  "study.css",
   "app.js",
   "court.svg",
   "manifest.webmanifest",
