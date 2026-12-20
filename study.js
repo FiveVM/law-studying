@@ -1,13 +1,29 @@
 "use strict";
 // 旧阶段卷仅在有对应正文时挂接教材。其它考点的复习提示不标为教材内容。
-const oldBook = { 宪法效力: ["02", "03"], 人民代表大会制度: ["25", "26"] };
+const oldBook = {
+  法的起源: ["1-03", "1-04"],
+  法与道德: ["1-21"],
+  法制的基本要求: ["3-01", "3-02"],
+  宪法解释: ["2-26"],
+  法律部门: ["2-20"],
+  统一战线: ["34", "35"],
+  法制与法治: ["3-01", "3-07"],
+  司法基本要求: ["2-23"],
+  有权解释: ["2-26"],
+  政策与法律: ["2-03"],
+  全面依法治国: ["3-08", "3-09", "3-10"],
+  宪法效力: ["02", "03"],
+  法律制裁: ["2-30"],
+  法律意识: ["3-05"],
+  民族区域自治: ["39", "40"],
+  人民代表大会制度: ["25", "26"],
+};
 const reviewNotes = {
   法的起源:
     "习惯反映反复出现的社会生活需要。习惯经国家认可并获得国家强制力保障，可以成为习惯法。|结合题干区分社会生活的需要与阶级关系的变化。",
   法与道德:
     "二者都是调整人的行为的社会规范，体现一定的价值取向。|法律由国家强制力保证实施。道德主要依靠内心信念、习惯和社会评价。",
-  法制的基本要求:
-    "有法可依是前提，有法必依是中心环节，执法必严是关键，违法必究是保障。",
+  法制的基本要求: "有法可依、有法必依、执法必严、违法必究。",
   宪法解释: "全国人大修改宪法。全国人大常委会解释宪法、监督宪法的实施。",
   法律部门:
     "划分部门法主要看法律调整的社会关系，同时考虑调整方法。|同一法律部门可以包含多部规范性法律文件。",
@@ -43,18 +59,20 @@ const reviewNotes = {
 function pageLabel(c) {
   if (c.code === "01") return "章首导图、手写笔记及第 32 页";
   if (c.code === "17") return "第 36 页笔记、第 38 页正文";
-  if (c.code === "11") return "第 35 页首段续文";
+
   return "第 " + c.page + " 页";
 }
 function studyKey(q) {
-  return q.lesson ? "book4/" + q.lesson : q.ch + "/" + q.topic;
+  return q.lesson
+    ? (q.ch === BOOK4 ? "book4/" : "book/") + q.lesson
+    : q.ch + "/" + q.topic;
 }
 function mustRecite() {
   return !!run && !run.exam && !run.learned?.includes(studyKey(live()));
 }
 function studyCards(q) {
   if (q.lesson) return [LESSONS.get(q.lesson)];
-  if (oldBook[q.topic])
+  if (q.type !== "案例分析题" && oldBook[q.topic])
     return oldBook[q.topic].map((code) => LESSONS.get(code));
   const old = BANK.find(
     (x) => x.topic === q.topic && x.source === "科兴阶段测试" && x.model,
@@ -62,7 +80,10 @@ function studyCards(q) {
   return [
     {
       topic: q.topic,
-      points: reviewNotes[q.topic]?.split("|") || old?.model || [q.memo],
+      points:
+        q.type === "案例分析题"
+          ? [q.memo, "注意处罚理由告知与听取申辩。"]
+          : reviewNotes[q.topic]?.split("|") || old?.model || [q.memo],
       prompt: q.memo,
       refs: q.refs,
     },
@@ -80,14 +101,14 @@ function recitePage(q) {
       (
         x,
       ) => `<section class="readpart"><div class="between"><h3>${x.topic}</h3></div>
- <small>${isBook ? "科兴讲义 · " + pageLabel(x) + " · 要点整理" : "科兴阶段卷 · 解析提要，待补教材正文"}</small>
+ <small>${isBook ? "科兴讲义 · " + pageLabel(x) + " · 要点整理" : "科兴阶段卷 · 复习提要，含已学范围以外的内容"}</small>
  <ol>${x.points.map((p) => "<li>" + esc(p) + "</li>").join("")}</ol>
  ${x.note ? '<div class="readnote">' + esc(x.note) + "</div>" : ""}</section>`,
     )
     .join("");
   const refs = U(cards.flatMap((x) => x.refs));
   return `<div class="quiz recite"><div class="between mb">${btn(I("ArrowLeft") + "返回", () => go(run.origin), "back")}<b class="grow ell">${q.module}</b>${run.at ? btn("上一题", () => jump(run.at - 1), "outline") : ""}</div>
- <article class="card pad"><div class="between">${tag(isBook ? "重点背诵" : "考前复习")}<small>${q.lesson ? BOOK4 + " · 考点 " + q.lesson : "阶段卷 · " + q.ch}</small></div>
+ <article class="card pad"><div class="between">${tag(isBook ? "重点背诵" : "考前复习")}<small>${q.lesson ? q.ch + " · 考点 " + c.local : "阶段卷 · " + q.ch}</small></div>
  <small id="maskedTopic" hidden>${q.topic}</small><h2>${cards.map((x) => esc(x.prompt)).join(" ")}</h2>
  <div id="recallText">${parts}${refs.length ? "<details><summary>法条核对 · " + refs.length + ' 处</summary><div class="stack">' + refs.map(lawCard).join("") + "</div></details>" : ""}</div>
  <div class="readfoot">${btn(
@@ -126,6 +147,6 @@ function reread() {
 function bookInfo(q) {
   const c = LESSONS.get(q.lesson);
   if (!c) return "";
-  return `<div class="panel mt"><h3>${q.topic}</h3><p class="mt"><b>易错提醒　</b>${q.note}</p><p class="mt">科兴讲义 · ${pageLabel(c)} · AI 编写的教材模拟题，非真题。解析供自查。</p></div>
+  return `<div class="panel mt"><h3>${q.topic}</h3>${q.opts || c.note || c.num === 4 ? '<p class="mt"><b>答题提示　</b>' + q.note + "</p>" : ""}<p class="mt">科兴讲义 · ${pageLabel(c)} · AI 编写的教材模拟题，非真题。解析供自查。</p></div>
  <details><summary>回看背诵重点与依据</summary><div class="stack">${c.points.map((s) => "<p>" + esc(s) + "</p>").join("")}${esc(c.note)}${q.refs.map(lawCard).join("")}</div></details>`;
 }

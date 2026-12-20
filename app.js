@@ -267,7 +267,7 @@ function quiz() {
   return `<div class="quiz"><div class="between mb">${test ? tag("限时考试", "warn") : btn(I("ArrowLeft") + "返回", () => go(run.origin), "back")}<b class="grow ell">${esc(run.label)}</b><small id="clock"></small>${test ? btn("交卷", askFinish, "primary") : btn(I("Star"), () => toggleStar(q), star ? "gold" : "outline", 'aria-pressed="' + star + '" aria-label="收藏题目"')}</div>
  <div class="card pad"><div class="between"><div class="flex">${tag(q.type)}${tag(grade[q.level])}<small>${q.lesson ? "AI 教材模拟" : q.source}</small></div><b>${i + 1} / ${n}</b></div>
  <div class="meter mt"><i style="width:${((i + 1) / n) * 100}%"></i></div>
- <div class="tagline">${q.ch}　/　${q.module}　${test ? "" : "/　" + q.topic}　${id}${test ? "" : btn(I("BookOpen") + "重看背诵", reread, "plain readagain")}</div>
+ <div class="tagline">${test ? "" : q.ch + "　/　" + q.module + "　/　" + q.topic + "　" + id + btn(I("BookOpen") + "重看背诵", reread, "plain readagain")}</div>
  <h2>${q.stem}</h2>
  ${q.type === "多选题" ? '<p class="muted mb">' + (q.debate ? "争议题，允许按理解选择，不计分。" : "可选多项，多选、少选或错选均不得分。") + "</p>" : ""}
  ${
@@ -341,33 +341,60 @@ function finalPractice() {
   render(true);
 }
 function exam() {
-  const a = BANK.filter((q) => q.opts && !q.debate),
+  const a = TEXT_BANK.filter((q) => q.opts && !q.debate),
     b = sorted(BANK.filter((q) => q.source === "科兴阶段测试")).sort(
       (x, y) => x.order - y.order,
     ),
-    c = BANK.filter((q) => q.type === "判断题");
+    c = BANK.filter(
+      (q) =>
+        q.type === "判断题" &&
+        oldBook[q.topic] &&
+        q.topic !== "司法基本要求" &&
+        q.topic !== "全面依法治国" &&
+        q.id !== "FX-V1-020",
+    );
   return (
     title(
       "模拟考试",
       "计时从点击开始考试起算，交卷后统一查看解析。刷新或退出页面不会暂停倒计时。",
     ) +
     `<div class="stack">${[
-      ["综合小测", "随机客观题 · 每题 10 分", 10, 10, () => random(a, 10)],
+      [
+        "第 1–44 页 · 综合模拟卷",
+        "AI 教材模拟 · 按科兴阶段卷题型组卷。单选、多选各 10 题，每题 2 分。名词解释 3 题各 5 分，简答 3 题各 10 分，论述 1 题 15 分。客观题自动计分，主观题自评。",
+        27,
+        120,
+        () => textExam(),
+      ],
+      [
+        "综合小测",
+        "第 1–44 页 · 随机客观题，每题 10 分",
+        10,
+        10,
+        () => random(a, 10),
+      ],
+      ...TEXT_CH.map((ch, i) => [
+        ch + " · 模拟卷",
+        TEXT_RANGE[i] +
+          " · AI 教材模拟，与综合卷同题型，每次重新抽题，满分 100 分。",
+        27,
+        120,
+        () => textExam(i + 1),
+      ]),
       [
         "科兴 12 月阶段测试",
-        "原卷 100 分。客观题自动计分 34 分，争议题 6 分暂不计入，主观题 60 分提供参考答案自评。",
+        "原卷含未学内容，满分 100 分。客观题自动计分 34 分，争议题 6 分暂不计入，主观题 60 分提供参考答案自评。",
         27,
         120,
         () => b,
       ],
       [
-        "第四章 · 宪法模拟卷",
-        "AI 依教材组卷，沿用科兴题型。单选 10 题、多选 10 题，各 2 分。名词解释 3 题各 5 分，简答 3 题各 10 分，论述 1 题 15 分。客观题自动计分，主观题自评。",
-        27,
-        120,
-        bookExam,
+        "判断题速测",
+        "已学考点 · 原阶段卷 AI 变式，每题 10 分",
+        10,
+        5,
+        () => random(c, 10),
       ],
-      ["判断题速测", "AI 模拟 · 每题 10 分", 10, 5, () => random(c, 10)],
     ]
       .map(
         ([t, s, n, m, get]) =>
@@ -614,11 +641,21 @@ function review() {
   );
 }
 function logs() {
-  const a = U(BANK.map((q) => q.topic))
-    .map((p) => {
-      let q = BANK.filter((x) => x.topic === p),
-        f = first.filter((e) => e.payload.topic === p),
-        all = scored.filter((e) => e.payload.topic === p);
+  const a = chapters
+    .flatMap((ch) =>
+      U(BANK.filter((q) => q.ch === ch).map((q) => q.topic)).map((p) => ({
+        ch,
+        p,
+      })),
+    )
+    .map(({ ch, p }) => {
+      let q = BANK.filter((x) => x.ch === ch && x.topic === p),
+        f = first.filter(
+          (e) => e.payload.chapter === ch && e.payload.topic === p,
+        ),
+        all = scored.filter(
+          (e) => e.payload.chapter === ch && e.payload.topic === p,
+        );
       return {
         p,
         q,
@@ -824,7 +861,7 @@ function settings() {
   if (run?.exam) return toast("交卷后可调整设置");
   popup(
     "安装与更新",
-    `<div class="stack"><div class="row"><img src="i192.png" width="54" style="border-radius:14px" alt=""><div><h3>法学研习室</h3><small>版本 1.1 · 先背再练</small></div></div>
+    `<div class="stack"><div class="row"><img src="i192.png" width="54" style="border-radius:14px" alt=""><div><h3>法学研习室</h3><small>版本 1.2 · 第 1–44 页</small></div></div>
  <p>在手机浏览器中打开本站。安卓可在浏览器菜单中选择安装应用或添加到主屏幕。iPhone 和 iPad 可在 Safari 分享菜单中选择添加到主屏幕。</p>
  ${
    promptInstall

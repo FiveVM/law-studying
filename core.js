@@ -27,7 +27,7 @@ const sorted = (l) =>
     );
 const grade = ["", "基础记忆", "概念理解", "综合应用"],
   qtypes = U(BANK.map((x) => x.type)),
-  chapters = U([BOOK4, ...BANK.map((x) => x.ch)]);
+  chapters = U([...TEXT_CH, ...BANK.map((x) => x.ch)]);
 const day = (t) => new Date(+new Date(t) + 28800000).toISOString().slice(0, 10);
 const dt = (t) =>
   new Date(t).toLocaleString("zh-CN", {
@@ -62,7 +62,7 @@ let view = "home",
   toastTimer,
   promptInstall,
   reg;
-let expanded = read(NS + "expanded4", U([BOOK4, ...read(NS + "expanded", [])]));
+let expanded = read(NS + "expanded4", [TEXT_CH[0]]);
 let answers, scored, first, again, stats, favorites, exams;
 function derive() {
   answers = [];
@@ -234,11 +234,11 @@ function render(top = false) {
   if (view === "laws") filterLaw();
 }
 function chapter(ch, i) {
-  let l = BANK.filter((q) => q.ch === ch),
+  let l = sorted(BANK.filter((q) => q.ch === ch)),
     open = expanded.includes(ch),
     ms = U(l.map((q) => q.module));
   const b = btn(
-    `<span class="sq ${i ? "blue" : ""}">${I(i ? "Landmark" : "Scale")}</span><span class="grow"><b>${ch === BOOK4 ? ch : "阶段卷 · " + ch}</b><small>${ms.length} 个模块 · ${U(l.map((q) => q.topic)).length} 个考点</small></span><small>${completed(l)} / ${l.length} 题</small>${I("ChevronDown")}`,
+    `<span class="sq ${i ? "blue" : ""}">${I(i ? "Landmark" : "Scale")}</span><span class="grow"><b>${TEXT_CH.includes(ch) ? ch : "阶段卷 · " + ch}</b><small>${ms.length} 个模块 · ${U(l.map((q) => q.topic)).length} 个考点</small></span><small>${completed(l)} / ${l.length} 题</small>${I("ChevronDown")}`,
     () => {
       expanded = open ? expanded.filter((x) => x !== ch) : [...expanded, ch];
       fold();
@@ -251,9 +251,9 @@ function chapter(ch, i) {
     b +
     (open
       ? '<div class="chlist">' +
-        (ch === BOOK4
-          ? '<p class="booknote">前三节 · 第 32–33、35–41 页<br>第 34 页待补。选一个考点，先背再练。</p>'
-          : "") +
+        (TEXT_CH.includes(ch)
+          ? `<p class="booknote">${TEXT_RANGE[TEXT_CH.indexOf(ch)]} · 选一个考点，先背再练。</p>`
+          : '<p class="booknote">保留原卷和变式，含第 44 页以外的考点。</p>') +
         ms
           .map((m, j) => {
             let a = l.filter((q) => q.module === m);
@@ -278,8 +278,8 @@ function fold() {
   render();
 }
 function home() {
-  const n = completed(BANK),
-    rate = Math.round((n / BANK.length) * 100),
+  const n = completed(TEXT_BANK),
+    rate = Math.round((n / TEXT_BANK.length) * 100),
     saved = read(scoped("practice")),
     today = day(Date.now()),
     d = new Date(today).getUTCDay() || 7;
@@ -291,8 +291,8 @@ function home() {
     })
     .join("");
   return `<section class="hero"><img src="court.svg" alt=""><div class="kicker">上海政法学院 · 插班生备考</div>
- <h1>法学概论</h1><p>${U(BANK.map((q) => q.topic)).length} 个考点　·　${BANK.length} 道题</p>
- ${btn(I("Play") + (saved ? "继续练习" : n ? "继续学习" : "开始学习"), () => (saved ? resume(saved) : begin(sorted(n === BANK.length ? BANK : BANK.filter((q) => !completed([q]))), "循序练习")))}</section>
+ <h1>法学概论</h1><p>第 1–44 页　·　${LESSONS.size} 个考点　·　${TEXT_BANK.length} 道题</p>
+ ${btn(I("Play") + (saved ? (saved.ids.some((id) => !byID[id]?.lesson) ? "继续阶段卷练习" : "继续练习") : n ? "继续学习" : "开始学习"), () => (saved ? resume(saved) : begin(sorted(n === TEXT_BANK.length ? TEXT_BANK : TEXT_BANK.filter((q) => !completed([q]))), "循序练习")))}</section>
  <div class="columns"><div><div class="between mb"><h2>课程目录</h2>${btn(
    I("Layers") +
      (expanded.length === chapters.length ? "全部收起" : "全部展开"),
@@ -302,12 +302,20 @@ function home() {
    },
    "plain",
  )}</div>
- <div class="stack">${chapters.map(chapter).join("")}</div>
- <div class="between mt mb"><h2>专项练习</h2>${btn(I("Shuffle") + "综合练习", () => begin(random(BANK, 10), "综合练习"), "plain")}</div>
- <div class="flex">${qtypes.map((t) => btn(t, () => begin(sorted(BANK.filter((q) => q.type === t)), t), "outline")).join("")}</div></div>
- <aside class="stack side"><section class="card"><div class="between"><h3>学习进度</h3>${btn("查看记录", () => go("logs"), "plain")}</div>
+ <div class="stack">${chapters.slice(0, 4).map(chapter).join("")}</div><details class="mt" ${expanded.some((x) => !TEXT_CH.includes(x)) ? "open" : ""}><summary>阶段卷与变式 · 含未学内容</summary><div class="stack mt">${chapters.slice(4).map(chapter).join("")}</div></details>
+ <div class="between mt mb"><h2>专项练习</h2>${btn(I("Shuffle") + "综合练习", () => begin(random(TEXT_BANK, 10), "综合练习"), "plain")}</div>
+ <div class="flex">${Object.values(TEXT_TYPES)
+   .map((t) =>
+     btn(
+       t,
+       () => begin(sorted(TEXT_BANK.filter((q) => q.type === t)), t),
+       "outline",
+     ),
+   )
+   .join("")}</div></div>
+ <aside class="stack side"><section class="card"><div class="between"><h3>教材进度</h3>${btn("查看记录", () => go("logs"), "plain")}</div>
  <div class="row numbers"><div class="ring" style="--rate:${rate}%"><div><strong>${rate}%</strong><small>完成度</small></div></div>
- <div class="grow stack">${row("已完成", n + " / " + BANK.length)}${row("首次正确率", pct(first))}${row("今日作答", answers.filter((e) => day(e.occurred_at) === today).length + " 次")}</div></div>
+ <div class="grow stack">${row("已完成", n + " / " + TEXT_BANK.length)}${row("首次正确率", pct(first.filter((e) => byID[e.question_id]?.lesson)))}${row("今日作答", answers.filter((e) => byID[e.question_id]?.lesson && day(e.occurred_at) === today).length + " 次")}</div></div>
  <div class="week">${week}</div></section>
  <section class="card"><h3 class="mb">学习工具</h3>${entry("BookOpen", "法条查询", Object.keys(LAWS).length + " 条关联条文与要旨", () => go("laws"), "blue")}${entry("Star", "我的收藏", favorites.size + " 道题", () => go("fav"), "amber")}${entry(
    "RefreshCw",
@@ -329,7 +337,7 @@ function modules() {
     back("课程目录", () => go("home")) +
     title(
       group,
-      (section === BOOK4 ? section : "阶段卷 · " + section) +
+      (TEXT_CH.includes(section) ? section : "阶段卷 · " + section) +
         "　/　" +
         U(list.map((q) => q.topic)).length +
         " 个考点 · " +
@@ -348,7 +356,7 @@ function modules() {
  <div class="stack">${U(list.map((q) => q.topic))
    .map((p) => {
      let a = list.filter((q) => q.topic === p);
-     return `<section class="card lessonRow"><div class="between"><div><h3>${a[0].lesson ? a[0].lesson + "　" : ""}${p}</h3><small>${a[0].lesson ? pageLabel(LESSONS.get(a[0].lesson)) + " · " + a.map((x) => x.type).join("、") + "<br>" : ""}已完成 ${completed(a)} / ${a.length} 题</small></div>${btn("先背再练", () => begin(a, p), "soft")}</div>
+     return `<section class="card lessonRow"><div class="between"><div><h3>${a[0].lesson ? LESSONS.get(a[0].lesson).local + "　" : ""}${p}</h3><small>${a[0].lesson ? pageLabel(LESSONS.get(a[0].lesson)) + " · " + a.map((x) => x.type).join("、") + "<br>" : ""}已完成 ${completed(a)} / ${a.length} 题</small></div>${btn("先背再练", () => begin(a, p), "soft")}</div>
  <details><summary>回忆提示与题型</summary><p>${a[0].memo}</p>${a.map((q) => entry("", q.type + " · " + q.source, grade[q.level] + "　" + q.id, () => begin([q], p))).join("")}</details></section>`;
    })
    .join("")}</div>`
@@ -400,12 +408,12 @@ function papers() {
         ),
       )
       .join("")}</div><div class="card">
- ${!l.length ? empty("暂无高校真题", "当前可练习科兴阶段测试和 AI 模拟题。高校真题须有可核实的试卷来源。", "FileText") : filters(l, select("year", "全部年份", U(l.map((q) => q.year))) + select("source", "全部来源", U(l.map((q) => q.source)))) + `<div class="between mb"><h3>${paper === BOOK_SOURCE ? "第四章 · 宪法" : paper === "AI 模拟" ? "AI 变式练习" : "科兴 · 2026 年 12 月阶段测试"}</h3>${btn("练习 " + a.length + " 题", () => begin(a, paper), "primary")}</div><p class="muted mb">${paper === BOOK_SOURCE ? "AI 依科兴讲义编写，非真题。按教材顺序先背再练。" : paper === "AI 模拟" ? "按同考点改编，仅用于巩固。" : "依据所提供试卷整理，个别题干和选项有缩写。多选第 2、7、9 题有争议，不计正确率。"}</p>${a.map((q) => entry("", q.type + " · " + q.topic, q.year + "　" + q.id + "　" + (completed([q]) ? "已练习" : "未练习"), () => begin([q], paper))).join("")}`}</div>`
+ ${!l.length ? empty("暂无高校真题", "当前可练习科兴阶段测试和 AI 模拟题。高校真题须有可核实的试卷来源。", "FileText") : filters(l, select("year", "全部年份", U(l.map((q) => q.year))) + select("source", "全部来源", U(l.map((q) => q.source)))) + `<div class="between mb"><h3>${paper === BOOK_SOURCE ? "第 1–44 页 · 教材模拟" : paper === "AI 模拟" ? "AI 变式练习" : "科兴 · 2026 年 12 月阶段测试"}</h3>${btn("练习 " + a.length + " 题", () => begin(a, paper), "primary")}</div><p class="muted mb">${paper === BOOK_SOURCE ? "AI 依科兴讲义编写，非真题。按教材顺序先背再练。" : paper === "AI 模拟" ? "按阶段卷考点改编，含未学内容。" : "含未学内容。依据所提供试卷整理，个别题干和选项有缩写。多选第 2、7、9 题有争议，不计正确率。"}</p>${a.map((q) => entry("", q.type + " · " + q.topic, q.year + "　" + q.id + "　" + (completed([q]) ? "已练习" : "未练习"), () => begin([q], paper))).join("")}`}</div>`
   );
 }
 function lawCard(k) {
   let [n, v, t, s, u] = LAWS[k];
-  return `<div class="panel law"><b>《${n}》${t}</b><div class="muted">${v} · 条文要旨</div><p>${s}</p><a href="${u}" target="_blank" rel="noopener noreferrer">查阅${k === "罪3" ? "国家法律法规库" : "原文"}</a></div>`;
+  return `<div class="panel law"><b>《${n}》${t}</b><div class="muted">${v} · 资料摘要</div><p>${s}</p><a href="${u}" target="_blank" rel="noopener noreferrer">查阅${k === "罪3" ? "国家法律法规库" : "原文"}</a></div>`;
 }
 function reference() {
   return (
